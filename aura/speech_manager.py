@@ -42,7 +42,10 @@ class SpeechManager:
             self._speech.start(self._language)
         except Exception as exc:
             self.on_state("ERROR")
-            self.on_message(str(exc))
+            if getattr(exc, "offer_settings", False):
+                self.on_message(str(exc), action=self._speech.open_voice_input_settings)
+            else:
+                self.on_message(str(exc))
 
     def stop(self) -> None:
         self._requested = False

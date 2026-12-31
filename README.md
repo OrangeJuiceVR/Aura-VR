@@ -77,7 +77,7 @@ Create a private Android signing keystore and add these **repository Actions sec
 
 ## Troubleshooting
 
-- **Recognition unavailable:** confirm a speech-recognition service is installed/enabled in Android settings; try again with network access if the provider requires it.
+- **Recognition unavailable on Quest:** Aura uses the Android `SpeechRecognizer` service, not Quest system voice commands. Press Start and use the **OPEN VOICE INPUT SETTINGS** button to inspect Android voice-input settings. If Quest OS has no compatible recognition provider installed or enabled, this voice-trigger feature cannot run on that headset; Aura will not simulate recognition or bypass Android restrictions. Installing/enabling a provider depends on Meta Quest OS support.
 - **Permission denied:** grant Microphone permission in Quest app settings, then press Start again.
 - **No sound or unsupported file:** test another MP3/WAV/OGG/M4A file, increase the in-app volume, stop and replay, and confirm the headset's media volume. Decoder and routing behavior vary by OS; report hardware issues with the Quest OS version and file codec.
 - **Keyword does not trigger:** check the selected recognition language, phrase spelling, assignment, and cooldown. Matching requires the complete keyword or phrase in a recognized result.

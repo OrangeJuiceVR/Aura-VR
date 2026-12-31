@@ -53,7 +53,7 @@ class AuraApp(App):
         except Exception as exc:
             self.notify(f"{keyword['phrase']}: {exc}")
 
-    def notify(self, message):
+    def notify(self, message, action=None):
         from kivy.clock import Clock
         from kivy.uix.boxlayout import BoxLayout
         from kivy.uix.label import Label
@@ -62,11 +62,25 @@ class AuraApp(App):
 
         def show(_dt):
             body = BoxLayout(orientation="vertical", padding=16, spacing=12)
-            body.add_widget(Label(text=str(message), halign="center", valign="middle"))
-            popup = Popup(title="Aura VR", content=body, size_hint=(0.7, 0.4))
+            label = Label(text=str(message), halign="center", valign="middle")
+            label.bind(size=lambda widget, size: setattr(widget, "text_size", size))
+            body.add_widget(label)
+            popup = Popup(title="Aura VR", content=body, size_hint=(0.75, 0.65))
+            if action is not None:
+                body.add_widget(button(
+                    "OPEN VOICE INPUT SETTINGS",
+                    lambda *_: self._run_popup_action(action, popup),
+                    height=54))
             body.add_widget(button("OK", lambda *_: popup.dismiss(), height=54))
             popup.open()
         Clock.schedule_once(show)
+
+    def _run_popup_action(self, action, popup):
+        popup.dismiss()
+        try:
+            action()
+        except Exception as exc:
+            self.notify(f"Could not open Android voice input settings: {exc}")
 
     def on_pause(self):
         # Background microphone use is intentionally disabled; returning never restarts it.

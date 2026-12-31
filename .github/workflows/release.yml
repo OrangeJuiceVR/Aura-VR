@@ -1,0 +1,111 @@
+name: Build and publish signed release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  android-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install Android build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ant autoconf automake ccache cmake libffi-dev libltdl-dev \
+            libncurses-dev libssl-dev libtool pkg-config zlib1g-dev
+          python -m pip install --upgrade pip
+          python -m pip install buildozer==1.5.0 cython==0.29.36
+      - name: Validate release tag and set app version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          tag = os.environ["RELEASE_TAG"]
+          match = re.fullmatch(r"v(\d+\.\d+\.\d+)", tag)
+          if not match:
+              raise SystemExit(f"Expected a version tag like v1.0.0, got {tag!r}")
+          spec = Path("buildozer.spec")
+          text = spec.read_text()
+          updated, count = re.subn(r"(?m)^version\s*=.*$", f"version = {match.group(1)}", text, count=1)
+          if count != 1:
+              raise SystemExit("Could not find exactly one Buildozer version setting")
+          spec.write_text(updated)
+          PY
+      - name: Run unit tests
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pytest -q
+      - name: Build debug APK for test artifact
+        run: buildozer -v android debug
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aura-VR-debug-${{ github.ref_name }}
+          path: bin/*debug*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build release APK
+        run: buildozer -v android release
+      - name: Sign and verify release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.AURA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.AURA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.AURA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.AURA_KEY_PASSWORD }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" || { echo "AURA_KEYSTORE_BASE64 secret is required"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "AURA_KEYSTORE_PASSWORD secret is required"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "AURA_KEY_ALIAS secret is required"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "AURA_KEY_PASSWORD secret is required"; exit 1; }
+          mapfile -t candidates < <(find bin -maxdepth 1 -type f -name '*.apk' ! -name '*debug*.apk' -print)
+          test "${#candidates[@]}" -eq 1 || {
+            echo "Expected exactly one non-debug release APK; found ${#candidates[@]}"
+            printf '%s\n' "${candidates[@]}"
+            exit 1
+          }
+          unsigned_apk="${candidates[0]}"
+          keystore="$RUNNER_TEMP/aura-release.keystore"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          test -s "$keystore" || { echo "Decoded signing keystore is empty"; exit 1; }
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/.buildozer/android/platform/android-sdk}}"
+          build_tools="$sdk_root/build-tools"
+          apksigner="$(find "$build_tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner" || { echo "Android apksigner was not found"; exit 1; }
+          signed_apk="Aura-VR-${RELEASE_TAG}.apk"
+          "$apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out "$signed_apk" "$unsigned_apk"
+          "$apksigner" verify --verbose "$signed_apk"
+          test -s "$signed_apk"
+          echo "SIGNED_APK=$signed_apk" >> "$GITHUB_ENV"
+          sha256sum "$signed_apk"
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Aura VR ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: ${{ env.SIGNED_APK }}

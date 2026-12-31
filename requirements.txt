@@ -1,0 +1,3 @@
+# Buildozer packages Kivy and PyJNIus through python-for-android for device builds.
+# Unit tests exercise the platform-independent application logic.
+pytest>=8.3,<9

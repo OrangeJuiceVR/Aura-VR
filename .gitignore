@@ -1,0 +1,8 @@
+.buildozer/
+.venv*/
+__pycache__/
+.pytest_cache/
+bin/
+*.py[cod]
+config.json
+config.json.corrupt

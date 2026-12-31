@@ -65,6 +65,8 @@ buildozer -v android debug
 
 The workflow `.github/workflows/build-apk.yml` builds the same ARM64 debug APK on pushes to `main` and on manual dispatch, then uploads it as an Actions artifact.
 
+After every successful build, the workflow also publishes a prerelease named `Aura VR v1.0.0 - First Build` with a unique tag such as `v1.0.0-debug.123` and an APK named `Aura-VR-v1.0.0-debug.apk`. This is a debug first build, not a production release.
+
 ## Signed GitHub Releases
 
 Create a private Android signing keystore and add these **repository Actions secrets**: `AURA_KEYSTORE_BASE64` (base64-encoded keystore), `AURA_KEYSTORE_PASSWORD`, `AURA_KEY_ALIAS`, and `AURA_KEY_PASSWORD`. Keep the keystore and passwords private and make a secure offline backup; never commit them. Push a version tag such as `v1.0.0`. The release workflow tests the project, builds a debug artifact, builds a release APK, signs it with `apksigner`, verifies the signature, and only then creates a GitHub Release with generated notes and `Aura-VR-v1.0.0.apk`. Missing secrets or failed signature verification fail the workflow before release publication.

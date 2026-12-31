@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android-debug:
@@ -46,7 +46,10 @@ jobs:
           apks = list(Path("bin").glob("*.apk"))
           if not apks:
               raise SystemExit("Buildozer completed without generating an APK")
-          print("\n".join(f"{apk}: {apk.stat().st_size} bytes" for apk in apks))
+          apk = apks[0]
+          release_name = "Aura-VR-v1.0.0-debug.apk"
+          apk.rename(apk.with_name(release_name))
+          print(f"{release_name}: {Path('bin', release_name).stat().st_size} bytes")
           PY
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
@@ -55,3 +58,15 @@ jobs:
           path: bin/*.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish automatic first-build prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: v1.0.0-debug.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" \
+            --repo "${{ github.repository }}" \
+            --prerelease \
+            --title "Aura VR v1.0.0 - First Build" \
+            --notes "Automated ARM64 debug build for the first Aura VR 1.0.0 build. This is a pre-production APK and may require developer/sideload installation on Meta Quest 3." \
+            "bin/Aura-VR-v1.0.0-debug.apk"

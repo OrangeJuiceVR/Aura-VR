@@ -1,0 +1,17 @@
+Aura VR includes third-party offline speech recognition software and models:
+
+Vosk Android SDK 0.3.47
+Copyright Alpha Cephei Inc.
+Licensed under the Apache License, Version 2.0.
+https://github.com/alphacep/vosk-api
+
+Vosk small English model vosk-model-small-en-us-0.15 and German model
+vosk-model-small-de-0.15
+Copyright Alpha Cephei Inc.
+Licensed under the Apache License, Version 2.0.
+The build downloads the model archives from a versioned SEPIA-Framework mirror
+and verifies their SHA-256 digests before packaging.
+https://alphacephei.com/vosk/models
+
+Java Native Access (JNA) is included as a transitive dependency of the Vosk
+Android SDK. See the dependency's published license and notices in the APK.

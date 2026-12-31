@@ -14,8 +14,8 @@ class AboutScreen(Screen):
                                    "A user-controlled voice-triggered audio player.\n"
                                    "Designed as a landscape 2D dashboard for Android-based\n"
                                    "Meta Quest environments. Aura is not an immersive VR app.\n\n"
-                                   "Microphone recognition uses the Android system provider.\n"
-                                   "Audio and settings remain in this app's private storage.",
+                                   "Voice recognition uses bundled offline speech models.\n"
+                                   "Audio, models, and settings remain in app-private storage.",
                               color=WHITE, font_size="23sp", halign="left",
                               valign="top"))
         self.add_widget(page)

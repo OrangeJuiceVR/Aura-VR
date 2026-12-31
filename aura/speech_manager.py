@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .android_speech import AndroidSpeech
+from .vosk_speech import VoskSpeech
 from .permissions import microphone_granted, request_microphone
 
 
@@ -13,7 +13,7 @@ class SpeechManager:
         self.on_trigger = on_trigger
         self.on_message = on_message
         self._requested = False
-        self._speech = AndroidSpeech(self._set_state, self._recognized, self._error)
+        self._speech = VoskSpeech(self._set_state, self._recognized, self._error)
 
     def start(self, language: str, cooldown: float) -> None:
         if self._requested:
@@ -42,10 +42,7 @@ class SpeechManager:
             self._speech.start(self._language)
         except Exception as exc:
             self.on_state("ERROR")
-            if getattr(exc, "offer_settings", False):
-                self.on_message(str(exc), action=self._speech.open_voice_input_settings)
-            else:
-                self.on_message(str(exc))
+            self.on_message(str(exc))
 
     def stop(self) -> None:
         self._requested = False

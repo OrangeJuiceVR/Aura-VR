@@ -3,6 +3,7 @@
 __pycache__/
 .pytest_cache/
 bin/
+assets/vosk_models/*.zip
 *.py[cod]
 config.json
 config.json.corrupt

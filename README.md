@@ -4,9 +4,9 @@ Aura is a user-controlled, voice-triggered audio player with a large landscape 2
 
 ## Features
 
-- Android `SpeechRecognizer` through PyJNIus, English (`en-US`) and German (`de-DE`).
+- Bundled Vosk offline recognition through the Android Vosk SDK and PyJNIus, English (`en-US`) and German (`de-DE`); no Quest speech provider or network recognition service is needed.
 - Explicit microphone permission request and visible STOP control; backgrounding the app stops listening and never restarts it automatically.
-- Controlled one-utterance recognition sessions with a short restart delay, complete-word matching, per-keyword cooldown, and provider error reporting. Android does not guarantee unlimited uninterrupted recognition.
+- Controlled 60-second microphone sessions with explicit restart while enabled, complete-word matching, and per-keyword cooldown. Aura never restarts after the user presses Stop or backgrounds the app.
 - Import MP3, WAV, OGG, and M4A using Android's system document picker (Storage Access Framework). Selected files are copied to app-private storage.
 - Assign multiple tracks to each keyword; optional random selection, preview, rename, delete, volume, and stop playback.
 - Android `MediaPlayer` playback using media audio attributes; desktop preview uses Kivy's audio provider.
@@ -15,7 +15,7 @@ Aura is a user-controlled, voice-triggered audio player with a large landscape 2
 ## Requirements and Quest compatibility
 
 - Meta Quest 3 running a supported Meta Quest OS / Android version (minimum API 26); this project targets Android API 35 and ARM64.
-- A system speech-recognition provider must be installed and available. Provider language, connectivity, and recognition policy depend on the device and OS. Aura reports provider errors rather than simulating recognition.
+- English and German Vosk small models are bundled into each APK (approximately 85 MB of compressed model data combined) and copied into app-private storage on first use. APK download size is correspondingly larger; first model extraction may take several seconds and needs sufficient free storage.
 - Microphone permission must be granted in Android's runtime prompt and can be changed later in system app settings.
 - The application requests only `RECORD_AUDIO`. Audio import uses the SAF document picker, not broad storage access.
 - The user should test installation and actual audio routing on the headset. Quest-specific store policy, OS behavior, runtime recognition provider, and speaker routing cannot be certified by desktop tests.
@@ -26,7 +26,7 @@ Download a signed `Aura-VR-v<version>.apk` from the repository's GitHub Releases
 
 ## Configuration and privacy
 
-Keywords, audio associations, preferences, and imported files are kept in Aura's private app storage. No audio or configuration is uploaded to this project or GitHub. Aura does not save raw microphone recordings. Android's system speech-recognition provider receives the live recognition request and may process audio according to that provider's own behavior and privacy policy; offline recognition is not guaranteed. Recognition may end or fail because of Android/provider limits, microphone contention, permissions, or network conditions.
+Keywords, audio associations, preferences, extracted models, and imported files are kept in Aura's private app storage. No audio or configuration is uploaded to this project or GitHub. Aura does not save raw microphone recordings. Speech recognition runs on-device using the bundled Vosk models; network access is not used for speech recognition. Recognition sessions are bounded and may end or fail because of Android microphone contention, permissions, resource pressure, or Quest OS restrictions.
 
 ## Architecture
 
@@ -35,7 +35,9 @@ Keywords, audio associations, preferences, and imported files are kept in Aura's
 | `main.py` | Kivy application lifecycle, state wiring, and navigation |
 | `aura/storage.py` | Atomic local JSON persistence and recovery |
 | `aura/keyword_manager.py` | Keyword CRUD, matching, and cooldown |
-| `aura/android_speech.py` | Native Android SpeechRecognizer / RecognitionListener bridge |
+| `aura/vosk_speech.py` | Bundled offline Vosk model and Android microphone sessions |
+| `aura/vosk_models.py` | Safe extraction of bundled models into app-private storage |
+| `scripts/fetch_vosk_models.py` | Fetches pinned models and verifies SHA-256 for builds |
 | `aura/speech_manager.py` | Permission-gated, explicitly enabled listening |
 | `aura/file_manager.py` | Validated private library, Android SAF import, stable associations |
 | `aura/audio_manager.py` | Android MediaPlayer and Kivy desktop preview |
@@ -65,7 +67,9 @@ buildozer -v android debug
 
 The workflow `.github/workflows/build-apk.yml` builds the same ARM64 debug APK on pushes to `main` and on manual dispatch, then uploads it as an Actions artifact.
 
-After every successful build, the workflow also publishes a prerelease named `Aura VR v1.0.0 - First Build` with a unique tag such as `v1.0.0-debug.123` and an APK named `Aura-VR-v1.0.0-debug.apk`. This is a debug first build, not a production release.
+The build workflow fetches the two Apache-2.0 Vosk model archives from a versioned upstream mirror, verifies their pinned SHA-256 hashes, and bundles them into the APK. After every successful build, it also publishes a prerelease named `Aura VR v1.0.0 - First Build` with a unique tag such as `v1.0.0-debug.123` and an APK named `Aura-VR-v1.0.0-debug.apk`. This is a debug first build, not a production release.
+
+Third-party license and attribution details are in [`NOTICE`](NOTICE).
 
 ## Signed GitHub Releases
 
@@ -77,7 +81,7 @@ Create a private Android signing keystore and add these **repository Actions sec
 
 ## Troubleshooting
 
-- **Recognition unavailable on Quest:** Aura uses the Android `SpeechRecognizer` service, not Quest system voice commands. Press Start and use the **OPEN VOICE INPUT SETTINGS** button to inspect Android voice-input settings. If Quest OS has no compatible recognition provider installed or enabled, this voice-trigger feature cannot run on that headset; Aura will not simulate recognition or bypass Android restrictions. Installing/enabling a provider depends on Meta Quest OS support.
+- **Offline model fails to load:** ensure the APK came from a successful model-bundling build, allow some time on first launch for extraction, and check free app storage. Reinstall the APK if the bundled assets were incomplete.
 - **Permission denied:** grant Microphone permission in Quest app settings, then press Start again.
 - **No sound or unsupported file:** test another MP3/WAV/OGG/M4A file, increase the in-app volume, stop and replay, and confirm the headset's media volume. Decoder and routing behavior vary by OS; report hardware issues with the Quest OS version and file codec.
 - **Keyword does not trigger:** check the selected recognition language, phrase spelling, assignment, and cooldown. Matching requires the complete keyword or phrase in a recognized result.
